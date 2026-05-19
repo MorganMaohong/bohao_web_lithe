@@ -1,0 +1,149 @@
+import { Icon } from '@iconify/vue'
+import { omit, isString, pickBy } from 'es-toolkit'
+import { isEmpty } from 'es-toolkit/compat'
+import { h } from 'vue'
+import { RouterLink } from 'vue-router'
+
+import SvgIcon from '@/components/SvgIcon.vue'
+
+import type { MenuMixedOptions, MenuOption } from './interface'
+import type { MenuProps } from 'naive-ui'
+import type { RouteRecordRaw } from 'vue-router'
+
+export function resolveMenu(
+  options: MenuMixedOptions[],
+  parentDisabled = false,
+): NonNullable<MenuProps['options']> {
+  const menuOptions: NonNullable<MenuProps['options']> = []
+
+  options.forEach((item) => {
+    if (!item.type || item.type === 'group') {
+      const { children, name, path, label, icon, key, disabled, extra, props, show, type } =
+        item as MenuOption
+
+      const mergedDisabled = parentDisabled || disabled
+
+      const renderIcon = isString(icon)
+        ? icon.includes(':')
+          ? () => h(Icon, { icon })
+          : () => h(SvgIcon, { name: icon, size: '18px' })
+        : null
+
+      const menu = pickBy(
+        {
+          key: key || name || path,
+          icon: renderIcon,
+          label,
+          disabled: mergedDisabled,
+          extra,
+          props,
+          show,
+          type,
+          name,
+        },
+        (v) => v !== undefined,
+      ) as NonNullable<MenuProps['options']>[number]
+
+      if (Array.isArray(children) && !isEmpty(children)) {
+        menu.children = resolveMenu(children, mergedDisabled)
+      } else {
+        menu.label = mergedDisabled
+          ? label
+          : () => h(RouterLink, { to: path || { name } }, { default: () => label })
+      }
+
+      menuOptions.push(menu)
+    } else {
+      menuOptions.push(item)
+    }
+  })
+
+  return menuOptions
+}
+
+export function resolveRoute(options: MenuMixedOptions[]) {
+  const modules = import.meta.glob('@/views/**/*.vue')
+  const placeholderModule = modules['/src/views/migration-placeholder/index.vue']
+
+  function resolveRoutePath(path: string | undefined, parentPath?: string) {
+    if (!path) return ''
+
+    if (!parentPath) {
+      return path.replace(/^\/+/, '')
+    }
+
+    const normalizedParentPath = parentPath.replace(/\/$/, '')
+    const normalizedPath = path.replace(/\/$/, '')
+
+    if (normalizedPath.startsWith(`${normalizedParentPath}/`)) {
+      return normalizedPath.slice(normalizedParentPath.length + 1)
+    }
+
+    return normalizedPath.replace(/^\/+/, '')
+  }
+
+  function buildRoutes(items: MenuMixedOptions[], parentPath?: string): RouteRecordRaw[] {
+    return items.flatMap((item) => {
+      if (item.type === 'divider') {
+        return []
+      }
+
+      if (item.type === 'group') {
+        return Array.isArray(item.children) && !isEmpty(item.children)
+          ? buildRoutes(item.children)
+          : []
+      }
+
+      const { label, icon, meta, component, children, disabled, ...rest } = item as MenuOption
+
+      if (disabled) {
+        return []
+      }
+
+      let componentModule: RouteRecordRaw['component'] | null = null
+
+      if (!isEmpty(component) && isString(component)) {
+        const extractName = component.replace(/^\/|\.vue$/g, '')
+        const modulePath = `/src/views/${extractName}.vue`
+        if (modules[modulePath]) {
+          componentModule = modules[modulePath]
+        } else {
+          componentModule = placeholderModule
+        }
+      }
+
+      const routeSource = {
+        ...rest,
+        path: resolveRoutePath(rest.path, parentPath),
+        label,
+        icon,
+        disabled,
+        ...(componentModule ? { component: componentModule } : {}),
+        meta: {
+          ...meta,
+          title: meta?.title || label,
+          icon,
+        },
+      }
+
+      const route = omit(routeSource, [
+        'type',
+        'label',
+        'icon',
+        'disabled',
+        'extra',
+        'props',
+        'show',
+        'key',
+      ]) as RouteRecordRaw
+
+      if (Array.isArray(children) && !isEmpty(children)) {
+        route.children = buildRoutes(children, rest.path)
+      }
+
+      return [route]
+    })
+  }
+
+  return buildRoutes(options)
+}
