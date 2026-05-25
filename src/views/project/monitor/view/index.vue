@@ -17,7 +17,7 @@ import ProjectSideTreePanel from '@/components/business/ProjectSideTreePanel.vue
 import { fetchProjectDisplayMultiple } from '@/api'
 import type { Project, ProjectTreeOption } from '@/api'
 import { toRefsProjectStore, useProjectStore } from '@/stores'
-import { getToken } from '@/utils/cache/cookies'
+import { appendAccessTokenToUrl } from '@/utils/system-link'
 import { toRefsPreferencesStore } from '@/stores'
 
 const { isDark } = toRefsPreferencesStore()
@@ -58,22 +58,18 @@ function currentBaseUrl(envValue: string | undefined) {
   return import.meta.env.MODE === 'production' ? `${location.origin}${envValue}` : envValue
 }
 
-function buildDisplayUrl(projectUid: string) {
+async function buildDisplayUrl(projectUid: string) {
   const baseUrl = currentBaseUrl(import.meta.env.VITE_DISPLAY_PATH)
-  const params = new URLSearchParams({
-    projectUid,
-    accessToken: getToken() || '',
-  })
-  return `${baseUrl}?${params.toString()}`
+  if (!baseUrl) return ''
+  const params = new URLSearchParams({ projectUid })
+  return appendAccessTokenToUrl(`${baseUrl}?${params.toString()}`)
 }
 
-function buildEditUrl(projectUid: string) {
+async function buildEditUrl(projectUid: string) {
   const baseUrl = currentBaseUrl(import.meta.env.VITE_EDIT_PATH)
-  const params = new URLSearchParams({
-    projectUid,
-    accessToken: getToken() || '',
-  })
-  return `${baseUrl}?${params.toString()}`
+  if (!baseUrl) return ''
+  const params = new URLSearchParams({ projectUid })
+  return appendAccessTokenToUrl(`${baseUrl}?${params.toString()}`)
 }
 
 async function loadSelectedMonitor(forceReloadFrame = false) {
@@ -88,16 +84,18 @@ async function loadSelectedMonitor(forceReloadFrame = false) {
   try {
     if (selectedIsGroup.value) {
       const projects = await fetchProjectDisplayMultiple(selectedProjectUid.value)
-      multipleData.value = projects.map((project) => ({
-        ...project,
-        url: buildDisplayUrl(project.uid || ''),
-      }))
+      multipleData.value = await Promise.all(
+        projects.map(async (project) => ({
+          ...project,
+          url: await buildDisplayUrl(project.uid || ''),
+        })),
+      )
       pager.currentPage = 1
       pager.total = multipleData.value.length
       await nextTick()
       syncGroupLayout()
     } else {
-      displayUrl.value = buildDisplayUrl(selectedProjectUid.value)
+      displayUrl.value = await buildDisplayUrl(selectedProjectUid.value)
       frameKey.value = forceReloadFrame ? `${selectedProjectUid.value}-${Date.now()}` : selectedProjectUid.value
       multipleData.value = []
       pager.total = 0
@@ -140,9 +138,11 @@ function jumpToProject(project: Project) {
   projectTreePanelRef.value?.selectByValue(project.uid || '', project.name || '', false)
 }
 
-function editProject(projectUid = selectedProjectUid.value) {
+async function editProject(projectUid = selectedProjectUid.value) {
   if (!projectUid) return
-  window.open(buildEditUrl(projectUid), '_blank')
+  const nextUrl = await buildEditUrl(projectUid)
+  if (!nextUrl) return
+  window.open(nextUrl, '_blank', 'noopener,noreferrer')
 }
 
 watch(

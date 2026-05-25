@@ -21,7 +21,6 @@ axiosInstance.interceptors.request.use(
     if (accessToken) {
       config.headers['x-token'] = accessToken
       config.headers.satoken = accessToken
-      config.headers.Authorization = accessToken
     }
     requestEventBus.emit({ type: 'request' })
     return config

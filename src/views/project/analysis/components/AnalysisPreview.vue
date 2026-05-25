@@ -2,7 +2,8 @@
 import { NEmpty } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
 
-import { getToken } from '@/utils/cache/cookies'
+import { getSubsystemToken } from '@/utils/subsystem-token'
+import { appendAccessTokenToUrl } from '@/utils/system-link'
 
 const props = defineProps<{
   previewId: string
@@ -35,7 +36,7 @@ function getPreviewOrigin() {
   }
 }
 
-function buildPreviewUrl() {
+async function buildPreviewUrl() {
   if (!hasPreviewTarget.value || !previewBasePath.value) return ''
 
   const query = new URLSearchParams({
@@ -43,22 +44,20 @@ function buildPreviewUrl() {
     previewScaleType: 'full',
   })
 
-  const token = getToken()
-  if (token) {
-    query.set('accessToken', token)
-  }
-
-  return `${previewBasePath.value}/${props.previewId}?${query.toString()}`
+  const rawUrl = `${previewBasePath.value}/${props.previewId}?${query.toString()}`
+  return appendAccessTokenToUrl(rawUrl)
 }
 
-function postPreviewSwitch() {
+async function postPreviewSwitch() {
   if (!hasPreviewTarget.value || !iframeRef.value?.contentWindow) return
+
+  const accessToken = await getSubsystemToken('goview')
 
   iframeRef.value.contentWindow.postMessage(
     {
       type: 'bohao-analysis-preview-switch',
       payload: {
-        accessToken: getToken(),
+        accessToken,
         previewId: props.previewId,
         projectUid: props.projectUid,
       },
@@ -67,8 +66,8 @@ function postPreviewSwitch() {
   )
 }
 
-function syncPreview() {
-  const nextUrl = buildPreviewUrl()
+async function syncPreview() {
+  const nextUrl = await buildPreviewUrl()
 
   if (!nextUrl) {
     url.value = ''
@@ -81,12 +80,12 @@ function syncPreview() {
     return
   }
 
-  postPreviewSwitch()
+  await postPreviewSwitch()
 }
 
 function onFrameLoaded() {
   iframeLoaded.value = true
-  postPreviewSwitch()
+  void postPreviewSwitch()
 }
 
 watch(

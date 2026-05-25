@@ -14,7 +14,7 @@ import CacheKey from '@/constants/cache-key'
 import router from '@/router'
 import { resolveMenu, resolveRoute } from '@/router/helper'
 import { adaptLegacyMenus } from '@/router/legacy-menu'
-import { getToken, removeToken, setToken } from '@/utils/cache/cookies'
+import { getToken, removeToken, setToken, syncBootstrapSession } from '@/utils/cache/cookies'
 import { websocketUtil } from '@/utils/websocket'
 
 import { useNotifyStore } from './notify'
@@ -180,6 +180,14 @@ export const useUserStore = defineStore('userStore', () => {
     return Boolean(legacyUserInfo.value.username || legacyUserInfo.value.menuList?.length)
   })
 
+  function syncSessionToken() {
+    const nextToken = syncBootstrapSession()
+    if (nextToken) {
+      token.value = nextToken
+    }
+    return nextToken
+  }
+
   return {
     user,
     token,
@@ -195,6 +203,7 @@ export const useUserStore = defineStore('userStore', () => {
     userSignIn,
     userSignOut,
     cleanup,
+    syncSessionToken,
   }
 })
 

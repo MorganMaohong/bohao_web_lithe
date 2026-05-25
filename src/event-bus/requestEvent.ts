@@ -56,7 +56,7 @@ export function useRequestEventBus() {
         if (handlingUnauthorized) break
         handlingUnauthorized = true
         messageApi.error('登录失效，请重新登录')
-        if (currentPath !== '/login') {
+        if (currentPath !== '/sign-in') {
           await cleanup(router.currentRoute.value.fullPath)
         } else {
           await cleanup(undefined, false)

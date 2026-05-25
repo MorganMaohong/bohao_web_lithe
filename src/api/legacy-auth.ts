@@ -49,6 +49,7 @@ const LEGACY_AUTH_API = {
   login: '/login',
   logout: '/logout',
   userInfo: '/user/userInfo/web/def',
+  exchangeToken: '/token/exchange',
 }
 
 export async function signInLegacy(data: LegacyLoginData) {
@@ -75,4 +76,18 @@ export async function fetchLegacyUserInfo() {
   })
 
   return response.data
+}
+
+export async function exchangeLegacyToken(systemCode: string) {
+  const response = await request<LegacyLoginInfo>({
+    url: `${LEGACY_AUTH_API.exchangeToken}/${encodeURIComponent(systemCode)}`,
+    method: 'POST',
+  })
+
+  const accessToken = response.data?.accessToken?.trim()
+  if (!accessToken) {
+    throw new Error('未获取到有效的子系统凭证')
+  }
+
+  return accessToken
 }

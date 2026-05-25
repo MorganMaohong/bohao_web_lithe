@@ -4,10 +4,12 @@ import 'virtual:svg-icons-register'
 import { PiniaColada } from '@pinia/colada'
 import { createApp } from 'vue'
 
+import { permissionDirective } from '@/directives/permission'
 import { setupEventBus } from '@/event-bus'
 import { setupRouterGuard } from '@/router/guard'
-import { pinia } from '@/stores'
+import { pinia, useUserStore } from '@/stores'
 import { checkVersion } from '@/utils/checkVersion'
+import { syncBootstrapSession } from '@/utils/cache/cookies'
 
 import App from './App.vue'
 import router from './router'
@@ -25,6 +27,13 @@ async function setupApp() {
   const app = createApp(App)
 
   app.use(pinia)
+
+  const bootstrapToken = syncBootstrapSession()
+  if (bootstrapToken) {
+    useUserStore(pinia).token = bootstrapToken
+  }
+
+  app.directive('permission', permissionDirective)
   app.use(PiniaColada, {
     queryOptions: {
       refetchOnWindowFocus: false,
