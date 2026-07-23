@@ -4,8 +4,6 @@ import type { BaseEntity, OptionVo, PageQuery, PageVo } from './systemUser'
 
 export const WarnTypeDictionary = {
   VAR: 'var',
-  GATEWAY_STATUS: 'gateway_status',
-  COMPORT_STATUS: 'comport_status',
 } as const
 
 export const ContrastDictionary = {
@@ -56,8 +54,6 @@ export interface WarnForm extends Warn {
   contrastOptions?: OptionVo[]
   groupOptions?: OptionVo[]
   recordStrategyOptions?: OptionVo[]
-  settingComportStatusOptions?: OptionVo[]
-  settingGatewayStatusOptions?: OptionVo[]
   severityOptions?: OptionVo[]
   typeOptions?: OptionVo[]
   varOptions?: OptionVo[]

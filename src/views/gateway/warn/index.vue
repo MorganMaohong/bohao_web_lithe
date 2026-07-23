@@ -121,10 +121,9 @@ const moveGroupOptions = computed(() => warnGroupList.value.filter((item) => ite
 
 const warnRules: FormRules = {
   name: { required: true, message: '请输入报警详情', trigger: ['input', 'blur'] },
-  type: { required: true, message: '请选择报警类型', trigger: 'change' },
   groupUid: { required: true, message: '请选择报警分组', trigger: 'change' },
   severityType: { required: true, message: '请选择严重级别', trigger: 'change' },
-  x: { required: true, message: '请选择报警变量或状态', trigger: 'change' },
+  x: { required: true, message: '请选择报警变量', trigger: 'change' },
   warnStrategyType: { required: true, message: '请选择报警规则', trigger: 'change' },
   confirmStrategyType: { required: true, message: '请选择确认规则', trigger: 'change' },
   contrastType: { required: true, message: '请选择对比值类型', trigger: 'change' },
@@ -152,12 +151,6 @@ const tableActionStyle = {
   justifyContent: 'flex-start',
 }
 
-const warnTypeLabels: Record<string, string> = {
-  [WarnTypeDictionary.VAR]: '变量报警',
-  [WarnTypeDictionary.GATEWAY_STATUS]: '网关状态报警',
-  [WarnTypeDictionary.COMPORT_STATUS]: '通讯口状态报警',
-}
-
 const severityLabels: Record<string, string> = {
   normal: '一般',
   important: '重要',
@@ -183,13 +176,6 @@ const warnColumns: DataTableColumns<WarnVo> = [
   { type: 'selection', width: 48, fixed: 'left' },
   { title: '报警详情', key: 'name', minWidth: 150, ellipsis: { tooltip: true } },
   { title: '所属变量', key: 'propertyXName', minWidth: 180, ellipsis: { tooltip: true } },
-  {
-    title: '报警类型',
-    key: 'type',
-    minWidth: 130,
-    ellipsis: { tooltip: true },
-    render: (row) => warnTypeLabels[row.type || ''] || displayText(row.type),
-  },
   {
     title: '严重级别',
     key: 'severityType',
@@ -262,11 +248,8 @@ function emptyWarnForm(): WarnForm {
     groupUid: '',
     name: '',
     recordStrategyOptions: [],
-    settingComportStatusOptions: [],
-    settingGatewayStatusOptions: [],
     severityOptions: [],
     type: WarnTypeDictionary.VAR,
-    typeOptions: [],
     varOptions: [],
     warnStrategyOptions: [],
   }
@@ -437,6 +420,7 @@ async function openWarnModal(uid?: string) {
     ...emptyWarnForm(),
     ...data,
     groupUid: data.groupUid || selectedGroupUid.value,
+    type: data.type || WarnTypeDictionary.VAR,
   } as Record<string, unknown>)
 }
 
@@ -444,12 +428,6 @@ async function copyWarn(uid: string) {
   await openWarnModal(uid)
   warnForm.uid = ''
   warnForm.id = null
-}
-
-function handleWarnTypeChange() {
-  warnForm.x = null
-  warnForm.y = null
-  warnForm.z = null
 }
 
 function handleWarnStrategyChange(value?: string | null) {
@@ -780,20 +758,6 @@ onMounted(() => {
               </NGi>
               <NGi>
                 <NFormItem
-                  label="报警类型"
-                  path="type"
-                >
-                  <NSelect
-                    v-model:value="warnForm.type"
-                    :options="warnForm.typeOptions"
-                    clearable
-                    :disabled="!!warnForm.uid"
-                    @update:value="handleWarnTypeChange"
-                  />
-                </NFormItem>
-              </NGi>
-              <NGi>
-                <NFormItem
                   label="报警分组"
                   path="groupUid"
                 >
@@ -818,147 +782,116 @@ onMounted(() => {
                   />
                 </NFormItem>
               </NGi>
-              <template v-if="warnForm.type === WarnTypeDictionary.VAR">
-                <NGi>
-                  <NFormItem
-                    label="所属变量"
-                    path="x"
-                  >
-                    <NSelect
-                      v-model:value="warnForm.x"
-                      :options="warnForm.varOptions"
-                      filterable
-                      clearable
-                    />
-                  </NFormItem>
-                </NGi>
-                <NGi>
-                  <NFormItem
-                    label="报警规则"
-                    path="warnStrategyType"
-                  >
-                    <NSelect
-                      v-model:value="warnForm.warnStrategyType"
-                      :options="warnForm.warnStrategyOptions"
-                      filterable
-                      clearable
-                      @update:value="handleWarnStrategyChange"
-                    />
-                  </NFormItem>
-                </NGi>
-                <NGi>
-                  <NFormItem
-                    label="确认规则"
-                    path="confirmStrategyType"
-                  >
-                    <NRadioGroup v-model:value="warnForm.confirmStrategyType">
-                      <NSpace>
-                        <NRadio
-                          v-for="item in warnForm.confirmStrategyOptions"
-                          :key="String(item.value)"
-                          :value="String(item.value)"
-                        >
-                          {{ item.label }}
-                        </NRadio>
-                      </NSpace>
-                    </NRadioGroup>
-                  </NFormItem>
-                </NGi>
-                <NGi>
-                  <NFormItem
-                    label="对比值类型"
-                    path="contrastType"
-                  >
-                    <NSelect
-                      v-model:value="warnForm.contrastType"
-                      :options="warnForm.contrastOptions"
-                      filterable
-                      clearable
-                      @update:value="handleContrastChange"
-                    />
-                  </NFormItem>
-                </NGi>
-                <NGi v-if="warnForm.contrastType === ContrastDictionary.CONST">
-                  <NFormItem
-                    label="Y值"
-                    path="y"
-                  >
-                    <NInput
-                      v-model:value="warnForm.y"
-                      clearable
-                    />
-                  </NFormItem>
-                </NGi>
-                <NGi v-else-if="warnForm.contrastType === ContrastDictionary.VAR">
-                  <NFormItem
-                    label="Y值"
-                    path="y"
-                  >
-                    <NSelect
-                      v-model:value="warnForm.y"
-                      :options="warnForm.varOptions"
-                      filterable
-                      clearable
-                    />
-                  </NFormItem>
-                </NGi>
-                <NGi v-if="zRequired && warnForm.contrastType === ContrastDictionary.CONST">
-                  <NFormItem
-                    label="Z值"
-                    path="z"
-                  >
-                    <NInput
-                      v-model:value="warnForm.z"
-                      clearable
-                    />
-                  </NFormItem>
-                </NGi>
-                <NGi v-else-if="zRequired && warnForm.contrastType === ContrastDictionary.VAR">
-                  <NFormItem
-                    label="Z值"
-                    path="z"
-                  >
-                    <NSelect
-                      v-model:value="warnForm.z"
-                      :options="warnForm.varOptions"
-                      filterable
-                      clearable
-                    />
-                  </NFormItem>
-                </NGi>
-              </template>
-              <template v-else-if="warnForm.type === WarnTypeDictionary.GATEWAY_STATUS">
-                <NGi>
-                  <NFormItem
-                    label="选择状态"
-                    path="x"
-                  >
-                    <NSelect
-                      v-model:value="warnForm.x"
-                      :options="warnForm.settingGatewayStatusOptions"
-                      clearable
-                    />
-                  </NFormItem>
-                </NGi>
-              </template>
-              <template v-else-if="warnForm.type === WarnTypeDictionary.COMPORT_STATUS">
-                <NGi>
-                  <NFormItem
-                    label="选择状态"
-                    path="x"
-                  >
-                    <NSelect
-                      v-model:value="warnForm.x"
-                      :options="warnForm.settingComportStatusOptions"
-                      clearable
-                    />
-                  </NFormItem>
-                </NGi>
-              </template>
+              <NGi>
+                <NFormItem
+                  label="所属变量"
+                  path="x"
+                >
+                  <NSelect
+                    v-model:value="warnForm.x"
+                    :options="warnForm.varOptions"
+                    filterable
+                    clearable
+                  />
+                </NFormItem>
+              </NGi>
+              <NGi>
+                <NFormItem
+                  label="报警规则"
+                  path="warnStrategyType"
+                >
+                  <NSelect
+                    v-model:value="warnForm.warnStrategyType"
+                    :options="warnForm.warnStrategyOptions"
+                    filterable
+                    clearable
+                    @update:value="handleWarnStrategyChange"
+                  />
+                </NFormItem>
+              </NGi>
+              <NGi>
+                <NFormItem
+                  label="确认规则"
+                  path="confirmStrategyType"
+                >
+                  <NRadioGroup v-model:value="warnForm.confirmStrategyType">
+                    <NSpace>
+                      <NRadio
+                        v-for="item in warnForm.confirmStrategyOptions"
+                        :key="String(item.value)"
+                        :value="String(item.value)"
+                      >
+                        {{ item.label }}
+                      </NRadio>
+                    </NSpace>
+                  </NRadioGroup>
+                </NFormItem>
+              </NGi>
+              <NGi>
+                <NFormItem
+                  label="对比值类型"
+                  path="contrastType"
+                >
+                  <NSelect
+                    v-model:value="warnForm.contrastType"
+                    :options="warnForm.contrastOptions"
+                    filterable
+                    clearable
+                    @update:value="handleContrastChange"
+                  />
+                </NFormItem>
+              </NGi>
+              <NGi v-if="warnForm.contrastType === ContrastDictionary.CONST">
+                <NFormItem
+                  label="Y值"
+                  path="y"
+                >
+                  <NInput
+                    v-model:value="warnForm.y"
+                    clearable
+                  />
+                </NFormItem>
+              </NGi>
+              <NGi v-else-if="warnForm.contrastType === ContrastDictionary.VAR">
+                <NFormItem
+                  label="Y值"
+                  path="y"
+                >
+                  <NSelect
+                    v-model:value="warnForm.y"
+                    :options="warnForm.varOptions"
+                    filterable
+                    clearable
+                  />
+                </NFormItem>
+              </NGi>
+              <NGi v-if="zRequired && warnForm.contrastType === ContrastDictionary.CONST">
+                <NFormItem
+                  label="Z值"
+                  path="z"
+                >
+                  <NInput
+                    v-model:value="warnForm.z"
+                    clearable
+                  />
+                </NFormItem>
+              </NGi>
+              <NGi v-else-if="zRequired && warnForm.contrastType === ContrastDictionary.VAR">
+                <NFormItem
+                  label="Z值"
+                  path="z"
+                >
+                  <NSelect
+                    v-model:value="warnForm.z"
+                    :options="warnForm.varOptions"
+                    filterable
+                    clearable
+                  />
+                </NFormItem>
+              </NGi>
             </NGrid>
           </NCollapseItem>
           <NCollapseItem
-            v-if="warnForm.type === WarnTypeDictionary.VAR"
             title="更多设置"
             name="more"
           >
